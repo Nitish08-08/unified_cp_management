@@ -202,7 +202,9 @@ try {
             $history = array_reverse($histStmt->fetchAll(PDO::FETCH_ASSOC));
 
             // Generate personalized AI coach response
-            $coachOutput = generate_cp_coach_response($pdo, $userId, $userText, $history);
+            $customKey = $_SESSION['user_custom_ai_key'] ?? ($input['custom_api_key'] ?? null);
+            $customModel = $_SESSION['user_custom_ai_model'] ?? ($input['custom_model'] ?? null);
+            $coachOutput = generate_cp_coach_response($pdo, $userId, $userText, $history, $customKey, $customModel);
             $assistantContent = $coachOutput['content'];
 
             // Save assistant message
@@ -366,7 +368,65 @@ try {
             break;
 
         /* ==========================================================
-           9. Default
+           9. Get AI Provider Status
+           ========================================================== */
+        case 'get_ai_status':
+            $activeConfig = get_active_ai_config();
+            echo json_encode([
+                'success'           => true,
+                'provider'          => $activeConfig['provider'],
+                'model'             => $activeConfig['model'],
+                'label'             => $activeConfig['label'],
+                'is_custom_key_set' => !empty($_SESSION['user_custom_ai_key']),
+            ]);
+            break;
+
+        /* ==========================================================
+           10. Save or Clear Custom AI API Key (Groq / OpenAI / Gemini)
+           ========================================================== */
+        case 'set_custom_api_key':
+            $customKey = trim($input['api_key'] ?? '');
+            $customModel = trim($input['model'] ?? '');
+
+            if ($customKey === '') {
+                unset($_SESSION['user_custom_ai_key'], $_SESSION['user_custom_ai_model']);
+                $newConfig = get_active_ai_config();
+                echo json_encode([
+                    'success' => true,
+                    'message' => 'Custom key removed. Using default CP engine.',
+                    'config'  => $newConfig
+                ]);
+                break;
+            }
+
+            // Test connection before saving
+            $testRes = test_ai_connection($customKey, $customModel ?: null);
+            if (!$testRes['success']) {
+                http_response_code(400);
+                echo json_encode([
+                    'success' => false,
+                    'error'   => 'API Key verification failed: ' . ($testRes['error'] ?? 'Connection error')
+                ]);
+                break;
+            }
+
+            $_SESSION['user_custom_ai_key'] = $customKey;
+            if ($customModel !== '') {
+                $_SESSION['user_custom_ai_model'] = $customModel;
+            } else {
+                unset($_SESSION['user_custom_ai_model']);
+            }
+
+            $newConfig = get_active_ai_config();
+            echo json_encode([
+                'success' => true,
+                'message' => 'Connected to ' . $newConfig['label'] . ' successfully!',
+                'config'  => $newConfig
+            ]);
+            break;
+
+        /* ==========================================================
+           11. Default
            ========================================================== */
         default:
             http_response_code(400);
@@ -376,7 +436,7 @@ try {
                 'valid_actions' => [
                     'get_conversations', 'new_conversation', 'get_messages',
                     'send_message', 'delete_conversation', 'get_active_plan',
-                    'toggle_task', 'feedback'
+                    'toggle_task', 'feedback', 'get_ai_status', 'set_custom_api_key'
                 ]
             ]);
             break;

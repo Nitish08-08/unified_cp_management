@@ -13,6 +13,7 @@ $authToken = function_exists('generate_user_auth_token') ? generate_user_auth_to
 $studentContext = get_student_ai_context($pdo, $userId);
 $stats = $studentContext['stats'];
 $platforms = $studentContext['platforms'];
+$activeAiConfig = get_active_ai_config();
 
 include __DIR__ . '/../includes/header.php';
 ?>
@@ -23,19 +24,25 @@ include __DIR__ . '/../includes/header.php';
         <div style="display: flex; align-items: center; gap: 12px;">
             <div class="ai-avatar-badge">🤖</div>
             <div>
-                <div style="display: flex; align-items: center; gap: 8px;">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                     <h1 style="font-size: 1.5rem; margin: 0;">AI Competitive Programming Coach</h1>
                     <span class="badge badge-emerald" style="font-size: 0.72rem; padding: 2px 8px;">
                         ● Live Context Active
                     </span>
+                    <span id="aiModelBadge" class="badge" style="font-size: 0.72rem; padding: 2px 8px; background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); cursor: pointer;" onclick="toggleModelSettingsModal()" title="Click to configure AI Model / Groq Key">
+                        <?= htmlspecialchars($activeAiConfig['label']) ?> ⚙️
+                    </span>
                 </div>
                 <p style="margin: 2px 0 0 0; font-size: 0.85rem; color: var(--clr-text-muted);">
-                    Personalized mentoring, weak-topic diagnostics, and adaptive practice plans powered by your real-time stats.
+                    Personalized mentoring, algorithmic complexity analysis, and adaptive practice plans powered by your real-time stats.
                 </p>
             </div>
         </div>
 
         <div style="display: flex; align-items: center; gap: 10px;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="toggleModelSettingsModal()" title="Configure AI Model / Groq API Key">
+                <span>⚡ AI Model & Key</span>
+            </button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="toggleContextModal()">
                 <span>📊 View Context Data</span>
             </button>
@@ -266,6 +273,82 @@ include __DIR__ . '/../includes/header.php';
         <button type="button" class="btn btn-secondary btn-sm" style="width: 100%;" onclick="toggleContextModal()">
             Close
         </button>
+    </div>
+</div>
+
+<!-- ==========================================================================
+     Modal: AI Model & API Key Settings
+     ========================================================================== -->
+<div class="modal-overlay" id="modelSettingsModal" style="display: none;" onclick="if(event.target===this) toggleModelSettingsModal()">
+    <div class="modal-card" style="max-width: 560px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 1.4rem;">⚡</span>
+                <h3 style="margin: 0; font-size: 1.2rem;">AI Model & API Key Configuration</h3>
+            </div>
+            <button type="button" class="btn-close" onclick="toggleModelSettingsModal()">✕</button>
+        </div>
+
+        <p style="font-size: 0.85rem; color: var(--clr-text-muted); margin-bottom: 14px; line-height: 1.45;">
+            By default, CP Coach uses its rich built-in algorithmic engine. For full conversational reasoning powered by <strong>Groq Llama 3.3 70B</strong> or <strong>OpenAI</strong>, enter your API key below.
+        </p>
+
+        <!-- Groq Promotion Card -->
+        <div style="background: rgba(249, 115, 22, 0.08); border: 1px solid rgba(249, 115, 22, 0.25); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 16px;">
+            <div style="font-size: 0.84rem; font-weight: 700; color: #f97316; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
+                <span>🚀 Recommended: Groq API (Free & Lightning Fast)</span>
+            </div>
+            <p style="font-size: 0.78rem; color: var(--clr-text-muted); margin: 0 0 8px 0; line-height: 1.4;">
+                Groq offers generous free tier credits with instant response times (< 1 second) on <strong>Llama 3.3 70B Versatile</strong>.
+            </p>
+            <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" style="font-size: 0.78rem; font-weight: 600; color: #f97316; text-decoration: underline;">
+                🔗 Get your Free Groq API Key at console.groq.com/keys ↗
+            </a>
+        </div>
+
+        <div style="margin-bottom: 14px;">
+            <label for="customApiKeyInput" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 6px; color: var(--clr-text-main);">
+                API Key (Groq / OpenAI / Gemini):
+            </label>
+            <input 
+                type="password" 
+                id="customApiKeyInput" 
+                class="form-control" 
+                style="width: 100%; font-family: var(--font-mono); font-size: 0.85rem; padding: 8px 12px; background: var(--clr-bg-subtle); border: 1px solid var(--clr-border); border-radius: var(--radius-sm); color: var(--clr-text-main);"
+                placeholder="gsk_... or sk-..."
+                value="<?= !empty($_SESSION['user_custom_ai_key']) ? htmlspecialchars($_SESSION['user_custom_ai_key']) : '' ?>"
+            />
+            <div style="font-size: 0.72rem; color: var(--clr-text-subtle); margin-top: 4px;">
+                Keys starting with <code>gsk_</code> automatically activate Groq Llama 3.3. Keys starting with <code>sk-</code> activate OpenAI.
+            </div>
+        </div>
+
+        <div style="margin-bottom: 18px;">
+            <label for="customModelSelect" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 6px; color: var(--clr-text-main);">
+                Select Preferred Model:
+            </label>
+            <select 
+                id="customModelSelect" 
+                class="form-control" 
+                style="width: 100%; font-size: 0.85rem; padding: 8px 12px; background: var(--clr-bg-subtle); border: 1px solid var(--clr-border); border-radius: var(--radius-sm); color: var(--clr-text-main);"
+            >
+                <option value="llama-3.3-70b-versatile">Groq: Llama 3.3 70B Versatile (Recommended, High Intelligence)</option>
+                <option value="llama-3.1-8b-instant">Groq: Llama 3.1 8B Instant (Ultra-fast)</option>
+                <option value="gpt-4o-mini">OpenAI: GPT-4o Mini</option>
+                <option value="gemini-1.5-flash">Google: Gemini 1.5 Flash</option>
+            </select>
+        </div>
+
+        <div id="modelConfigAlert" style="display: none; padding: 8px 12px; border-radius: var(--radius-sm); font-size: 0.82rem; margin-bottom: 14px;"></div>
+
+        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="clearCustomApiKey()">
+                Reset to Default
+            </button>
+            <button type="button" id="saveKeyBtn" class="btn btn-primary btn-sm" onclick="saveCustomApiKey()">
+                Connect & Save Key
+            </button>
+        </div>
     </div>
 </div>
 
@@ -882,11 +965,126 @@ async function apiFetch(url, options = {}) {
 document.addEventListener('DOMContentLoaded', () => {
     loadConversations();
     loadActivePlan();
+    refreshAiModelStatus();
 });
 
 function toggleContextModal() {
     const modal = document.getElementById('contextModal');
     modal.style.display = (modal.style.display === 'none' || !modal.style.display) ? 'flex' : 'none';
+}
+
+function toggleModelSettingsModal() {
+    const modal = document.getElementById('modelSettingsModal');
+    modal.style.display = (modal.style.display === 'none' || !modal.style.display) ? 'flex' : 'none';
+    if (modal.style.display === 'flex') {
+        const alertBox = document.getElementById('modelConfigAlert');
+        if (alertBox) alertBox.style.display = 'none';
+    }
+}
+
+async function refreshAiModelStatus() {
+    try {
+        const res = await apiFetch('ai_coach_api.php?action=get_ai_status');
+        const data = await res.json();
+        if (data.success) {
+            const badge = document.getElementById('aiModelBadge');
+            if (badge) {
+                badge.innerText = `${data.label} ⚙️`;
+                if (data.provider === 'groq') {
+                    badge.style.background = 'rgba(249, 115, 22, 0.15)';
+                    badge.style.color = '#f97316';
+                    badge.style.borderColor = 'rgba(249, 115, 22, 0.3)';
+                } else if (data.provider === 'offline') {
+                    badge.style.background = 'rgba(16, 185, 129, 0.15)';
+                    badge.style.color = '#10b981';
+                    badge.style.borderColor = 'rgba(16, 185, 129, 0.3)';
+                } else {
+                    badge.style.background = 'rgba(59, 130, 246, 0.15)';
+                    badge.style.color = '#60a5fa';
+                    badge.style.borderColor = 'rgba(59, 130, 246, 0.3)';
+                }
+            }
+        }
+    } catch (err) {
+        console.error('Failed to get AI status:', err);
+    }
+}
+
+async function saveCustomApiKey() {
+    const keyInput = document.getElementById('customApiKeyInput');
+    const modelSelect = document.getElementById('customModelSelect');
+    const alertBox = document.getElementById('modelConfigAlert');
+    const saveBtn = document.getElementById('saveKeyBtn');
+
+    const apiKey = keyInput.value.trim();
+    const model = modelSelect.value;
+
+    if (!apiKey) {
+        alertBox.style.display = 'block';
+        alertBox.style.background = 'rgba(239, 68, 68, 0.15)';
+        alertBox.style.color = '#ef4444';
+        alertBox.innerText = 'Please enter an API Key (e.g. gsk_... or sk-...) or click Reset to Default.';
+        return;
+    }
+
+    saveBtn.disabled = true;
+    saveBtn.innerText = 'Verifying...';
+    alertBox.style.display = 'block';
+    alertBox.style.background = 'rgba(59, 130, 246, 0.15)';
+    alertBox.style.color = '#60a5fa';
+    alertBox.innerText = 'Connecting and verifying key with AI provider...';
+
+    try {
+        const res = await apiFetch('ai_coach_api.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'set_custom_api_key',
+                api_key: apiKey,
+                model: model
+            })
+        });
+        const data = await res.json();
+        if (data.success) {
+            alertBox.style.background = 'rgba(16, 185, 129, 0.15)';
+            alertBox.style.color = '#10b981';
+            alertBox.innerText = `✅ ${data.message}`;
+            refreshAiModelStatus();
+            setTimeout(() => toggleModelSettingsModal(), 1200);
+        } else {
+            alertBox.style.background = 'rgba(239, 68, 68, 0.15)';
+            alertBox.style.color = '#ef4444';
+            alertBox.innerText = `❌ Error: ${data.error || 'Verification failed.'}`;
+        }
+    } catch (err) {
+        alertBox.style.background = 'rgba(239, 68, 68, 0.15)';
+        alertBox.style.color = '#ef4444';
+        alertBox.innerText = `❌ Network Error: ${err.message}`;
+    } finally {
+        saveBtn.disabled = false;
+        saveBtn.innerText = 'Connect & Save Key';
+    }
+}
+
+async function clearCustomApiKey() {
+    const alertBox = document.getElementById('modelConfigAlert');
+    try {
+        const res = await apiFetch('ai_coach_api.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'set_custom_api_key', api_key: '' })
+        });
+        const data = await res.json();
+        document.getElementById('customApiKeyInput').value = '';
+        alertBox.style.display = 'block';
+        alertBox.style.background = 'rgba(16, 185, 129, 0.15)';
+        alertBox.style.color = '#10b981';
+        alertBox.innerText = 'Reset to default built-in CP engine.';
+        refreshAiModelStatus();
+        setTimeout(() => toggleModelSettingsModal(), 1000);
+    } catch (err) {
+        alert('Failed to reset AI config.');
+    }
 }
 
 function toggleSidebarDrawer() {

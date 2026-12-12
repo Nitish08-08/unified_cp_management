@@ -150,6 +150,22 @@ try {
                 exit;
             }
 
+            // Per-user sliding-window rate limiting (max 15 messages per 60 seconds)
+            $now = time();
+            $_SESSION['msg_timestamps'] = array_filter(
+                $_SESSION['msg_timestamps'] ?? [],
+                fn($ts) => ($now - $ts) < 60
+            );
+            if (count($_SESSION['msg_timestamps']) >= 15) {
+                http_response_code(429);
+                echo json_encode([
+                    'success' => false,
+                    'error'   => 'Rate limit reached: Maximum 15 messages per minute. Please pause for a moment before sending another prompt.'
+                ]);
+                exit;
+            }
+            $_SESSION['msg_timestamps'][] = $now;
+
             // If conversation ID is missing, create a new conversation thread
             if (!$convId) {
                 // Generate a smart title from the user prompt
@@ -201,13 +217,26 @@ try {
             $histStmt->execute([$convId, $userMsgId]);
             $history = array_reverse($histStmt->fetchAll(PDO::FETCH_ASSOC));
 
-            // Generate personalized AI coach response
+            // Generate real Groq AI coach response
             $customKey = $_SESSION['user_custom_ai_key'] ?? ($input['custom_api_key'] ?? null);
             $customModel = $_SESSION['user_custom_ai_model'] ?? ($input['custom_model'] ?? null);
             $coachOutput = generate_cp_coach_response($pdo, $userId, $userText, $history, $customKey, $customModel);
+
+            // Handle genuine Groq failures honestly (no fake canned fallback)
+            if (empty($coachOutput['success'])) {
+                http_response_code($coachOutput['status_code'] ?? 400);
+                echo json_encode([
+                    'success'   => false,
+                    'error'     => $coachOutput['error'] ?? 'Groq AI generation failed.',
+                    'can_retry' => !empty($coachOutput['can_retry']),
+                    'code'      => $coachOutput['code'] ?? 'GENERATION_ERROR'
+                ]);
+                exit;
+            }
+
             $assistantContent = $coachOutput['content'];
 
-            // Save assistant message
+            // Save real Groq assistant message
             $aMsgStmt = $pdo->prepare("
                 INSERT INTO ai_messages (conversation_id, role, content, metadata, created_at)
                 VALUES (?, 'assistant', ?, ?, NOW())

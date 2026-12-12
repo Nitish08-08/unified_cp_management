@@ -142,42 +142,42 @@ include __DIR__ . '/../includes/header.php';
 
                     <!-- Suggested Starter Questions -->
                     <div style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--clr-text-subtle); margin-bottom: 10px;">
-                        Quick Starter Prompts
+                        Suggested CP Questions
                     </div>
                     <div class="starter-prompts-grid">
-                        <button type="button" class="prompt-chip" onclick="sendSuggestedQuestion('Analyze my competitive programming profile and current momentum.')">
+                        <button type="button" class="prompt-chip" onclick="sendSuggestedQuestion('Explain this coding problem and the core mathematical idea.')">
+                            <span class="icon">🧩</span>
+                            <span>Explain this coding problem</span>
+                        </button>
+
+                        <button type="button" class="prompt-chip" onclick="sendSuggestedQuestion('Give me a hint without revealing the complete solution.')">
+                            <span class="icon">💡</span>
+                            <span>Give me a hint without revealing solution</span>
+                        </button>
+
+                        <button type="button" class="prompt-chip" onclick="sendSuggestedQuestion('Review my C++ code for edge cases, bugs, and time complexity.')">
+                            <span class="icon">🔍</span>
+                            <span>Review my C++ code</span>
+                        </button>
+
+                        <button type="button" class="prompt-chip" onclick="sendSuggestedQuestion('Analyze my competitive programming profile across Codeforces, LeetCode, and CodeChef.')">
                             <span class="icon">📊</span>
                             <span>Analyze my competitive programming profile</span>
                         </button>
 
-                        <button type="button" class="prompt-chip" onclick="sendSuggestedQuestion('Identify my weakest topics and skill gaps based on my solves.')">
+                        <button type="button" class="prompt-chip" onclick="sendSuggestedQuestion('Identify topics I should practice based on my weak areas.')">
                             <span class="icon">🎯</span>
-                            <span>Identify my weakest topics & skill gaps</span>
+                            <span>Identify topics I should practice</span>
                         </button>
 
-                        <button type="button" class="prompt-chip" onclick="sendSuggestedQuestion('Create a personalized 7-day practice plan for my current rating.')">
+                        <button type="button" class="prompt-chip" onclick="sendSuggestedQuestion('Create a personalized 7-day practice plan tailored to my current rating.')">
                             <span class="icon">📅</span>
-                            <span>Create a personalized 7-day practice plan</span>
+                            <span>Create a 7-day practice plan</span>
                         </button>
 
-                        <button type="button" class="prompt-chip" onclick="sendSuggestedQuestion('How can I improve my Codeforces rating and break into the next tier?')">
+                        <button type="button" class="prompt-chip" onclick="sendSuggestedQuestion('Help me prepare for my next contest with timing and problem selection strategies.')">
                             <span class="icon">⚡</span>
-                            <span>Help me improve my Codeforces rating</span>
-                        </button>
-
-                        <button type="button" class="prompt-chip" onclick="sendSuggestedQuestion('Recommend 3 practice problems based on my current level.')">
-                            <span class="icon">💡</span>
-                            <span>Recommend problems for my current level</span>
-                        </button>
-
-                        <button type="button" class="prompt-chip" onclick="sendSuggestedQuestion('Analyze my recent contest performance and rating deltas.')">
-                            <span class="icon">🏆</span>
-                            <span>Analyze my recent contest performance</span>
-                        </button>
-
-                        <button type="button" class="prompt-chip" onclick="sendSuggestedQuestion('Explain binary search on answer with an intuitive example step-by-step.')">
-                            <span class="icon">🧩</span>
-                            <span>Explain binary search on answer step by step</span>
+                            <span>Help me prepare for my next contest</span>
                         </button>
                     </div>
                 </div>
@@ -332,7 +332,8 @@ include __DIR__ . '/../includes/header.php';
                 class="form-control" 
                 style="width: 100%; font-size: 0.85rem; padding: 8px 12px; background: var(--clr-bg-subtle); border: 1px solid var(--clr-border); border-radius: var(--radius-sm); color: var(--clr-text-main);"
             >
-                <option value="llama-3.3-70b-versatile">Groq: Llama 3.3 70B Versatile (Recommended, High Intelligence)</option>
+                <option value="qwen/qwen3.8-27b" selected>Groq: Qwen 3.8 27B (Recommended, High Intelligence)</option>
+                <option value="llama-3.3-70b-versatile">Groq: Llama 3.3 70B Versatile</option>
                 <option value="llama-3.1-8b-instant">Groq: Llama 3.1 8B Instant (Ultra-fast)</option>
                 <option value="gpt-4o-mini">OpenAI: GPT-4o Mini</option>
                 <option value="gemini-1.5-flash">Google: Gemini 1.5 Flash</option>
@@ -935,6 +936,7 @@ include __DIR__ . '/../includes/header.php';
 const USER_AUTH_TOKEN = <?= json_encode($authToken) ?>;
 let currentConversationId = null;
 let isGenerating = false;
+let lastUserPrompt = '';
 
 async function apiFetch(url, options = {}) {
     options.headers = options.headers || {};
@@ -1003,6 +1005,10 @@ async function refreshAiModelStatus() {
                     badge.style.color = '#60a5fa';
                     badge.style.borderColor = 'rgba(59, 130, 246, 0.3)';
                 }
+            }
+            const modelSelect = document.getElementById('customModelSelect');
+            if (modelSelect && data.model) {
+                modelSelect.value = data.model;
             }
         }
     } catch (err) {
@@ -1280,6 +1286,7 @@ async function handleChatSubmit(e) {
     if (!message) return;
 
     // Reset input
+    lastUserPrompt = message;
     input.value = '';
     input.style.height = 'auto';
 
@@ -1321,16 +1328,58 @@ async function handleChatSubmit(e) {
                 loadActivePlan();
             }
         } else {
-            appendMessageToUI('assistant', `⚠️ **Error**: ${data.error || 'Failed to generate response. Please try again.'}`);
+            appendErrorMessageToUI(data.error || 'Failed to generate response. Please try again.');
         }
     } catch (err) {
         document.getElementById('typingIndicator').style.display = 'none';
-        appendMessageToUI('assistant', `⚠️ **Network / Server Error**: ${err.message}. Please check your connection and retry.`);
+        appendErrorMessageToUI(`Network or server error: ${err.message}. Please check your connection.`);
     } finally {
         isGenerating = false;
         document.getElementById('sendBtn').disabled = false;
         scrollChatToBottom();
     }
+}
+
+function appendErrorMessageToUI(errorText) {
+    const list = document.getElementById('messagesList');
+    const row = document.createElement('div');
+    row.className = 'message-row assistant';
+
+    const avatar = document.createElement('div');
+    avatar.className = 'msg-avatar';
+    avatar.innerText = '⚠️';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'msg-bubble';
+    bubble.style.borderLeft = '3px solid #ef4444';
+
+    bubble.innerHTML = `
+        <div style="color: #f87171; font-weight: 700; font-size: 0.9rem; margin-bottom: 6px;">
+            ⚠️ Generation Notice
+        </div>
+        <p style="margin: 0 0 12px 0; font-size: 0.88rem; color: var(--clr-text-main); line-height: 1.45;">
+            ${escapeHtml(errorText)}
+        </p>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="retryLastPrompt()" style="font-size: 0.78rem; padding: 4px 12px;">
+                🔄 Retry Message
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="toggleModelSettingsModal()" style="font-size: 0.78rem; padding: 4px 12px;">
+                ⚡ AI Model / Groq Key
+            </button>
+        </div>
+    `;
+
+    row.appendChild(avatar);
+    row.appendChild(bubble);
+    list.appendChild(row);
+    scrollChatToBottom();
+}
+
+function retryLastPrompt() {
+    if (!lastUserPrompt || isGenerating) return;
+    document.getElementById('userInput').value = lastUserPrompt;
+    handleChatSubmit(new Event('submit'));
 }
 
 function appendMessageToUI(role, content, msgId = null, feedback = null) {
